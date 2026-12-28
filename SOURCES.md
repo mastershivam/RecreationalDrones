@@ -77,7 +77,7 @@ Also added 2026-10-26, after the 83 provisional guides were re-read against auth
 
 ## Pilot: official outlines loaded (2026-10-18)
 
-`npm run build:official` reads each feed listed in `src/lib/official-feeds.ts` and writes `data/zones/<iso3>-official.geojson`. Loaded so far:
+`npm run build:official` reads each feed listed in `src/lib/official-feeds.ts` and writes `data/zones/<iso3>-official.geojson`. A feed that fails keeps its previous file, with a warning on the run. Loaded so far:
 
 | Country | File | Terms | Notes |
 | --- | --- | --- | --- |

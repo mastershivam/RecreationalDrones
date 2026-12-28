@@ -34,3 +34,20 @@ export const OFFICIAL_FEEDS: OfficialFeed[] = [
 		attribution: "UAS geographical zones of Luxembourg: Direction de l'Aviation Civile, via data.public.lu (CC0). Outlines simplified.",
 	},
 ];
+
+// Runs `refresh` for each feed in turn, so that one authority's outage does not stop the others. Returns the feeds that failed.
+export async function refreshFeeds(feeds: OfficialFeed[], refresh: (feed: OfficialFeed) => Promise<void>): Promise<OfficialFeed[]> {
+	const failed: OfficialFeed[] = [];
+	for (const feed of feeds) {
+		try {
+			await refresh(feed);
+		} catch (error) {
+			failed.push(feed);
+			// fetch only says "fetch failed"; the reason is in the cause.
+			const cause = error instanceof Error && error.cause ? ` (${error.cause})` : '';
+			// `::warning::` makes GitHub Actions show it on the run's page, since the run itself still passes.
+			console.warn(`::warning::${feed.iso3}: keeping the previous file, ${feed.dataUrl} failed: ${error}${cause}`);
+		}
+	}
+	return failed;
+}

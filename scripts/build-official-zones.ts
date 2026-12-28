@@ -1,16 +1,17 @@
 // Builds data/zones/<iso3>-official.geojson from each authority's own UAS geographical zones file (ED-269 JSON).
 // The feeds and the terms they are published under are in src/lib/official-feeds.ts.
 // Run with: npm run build:official
+// A feed that fails keeps its previous file, with a warning; the run fails only if every feed does.
 // A zone that has left the source is kept and marked `removed`, so the change shows up in the pull request.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { mergeZones } from '../src/lib/airport-zones.ts';
 import { ed269Zones, shareCommonNote, type Ed269Zone } from '../src/lib/ed269.ts';
-import { OFFICIAL_FEEDS } from '../src/lib/official-feeds.ts';
+import { OFFICIAL_FEEDS, refreshFeeds } from '../src/lib/official-feeds.ts';
 import { zoneFileText } from '../src/lib/zone-file.ts';
 import { zoneCollectionSchema } from '../src/lib/zone-schema.ts';
 
-for (const feed of OFFICIAL_FEEDS) {
+const failed = await refreshFeeds(OFFICIAL_FEEDS, async (feed) => {
 	const response = await fetch(feed.dataUrl);
 	if (!response.ok) throw new Error(`Failed to fetch ${feed.dataUrl}: ${response.status}`);
 	const text = await response.text();
@@ -37,4 +38,5 @@ for (const feed of OFFICIAL_FEEDS) {
 	zoneCollectionSchema.parse(collection);
 	writeFileSync(file, zoneFileText(collection));
 	console.log(`${feed.iso3}: ${collection.features.length} zones, ${(zoneFileText(collection).length / 1024).toFixed(0)} KB`);
-}
+});
+if (failed.length === OFFICIAL_FEEDS.length) process.exit(1);

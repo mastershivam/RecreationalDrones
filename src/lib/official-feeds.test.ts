@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { OFFICIAL_FEEDS } from './official-feeds';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OFFICIAL_FEEDS, refreshFeeds } from './official-feeds';
 import { zoneCollectionSchema } from './zone-schema';
 
 const root = join(import.meta.dirname, '../..');
@@ -27,5 +27,35 @@ describe('official zone feeds', () => {
 
 	it('uses a country once', () => {
 		expect(new Set(OFFICIAL_FEEDS.map((f) => f.iso3)).size).toBe(OFFICIAL_FEEDS.length);
+	});
+});
+
+describe('refreshing the feeds', () => {
+	afterEach(() => vi.restoreAllMocks());
+	const [first, second] = OFFICIAL_FEEDS;
+
+	// Regression: Luxembourg's server went down in December 2026 and stopped the whole weekly refresh, Switzerland included.
+	it('carries on after a feed that is down, and warns with its name and the reason', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const refreshed: string[] = [];
+		const failed = await refreshFeeds([first, second], async (feed) => {
+			if (feed === first) throw new TypeError('fetch failed', { cause: new Error('Connect Timeout Error') });
+			refreshed.push(feed.iso3);
+		});
+		expect(refreshed).toEqual([second.iso3]);
+		expect(failed).toEqual([first]);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0][0]).toMatch(new RegExp(`^::warning::${first.iso3}: .*fetch failed.*Connect Timeout Error`));
+	});
+
+	it('reports every feed when all are down', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect(await refreshFeeds(OFFICIAL_FEEDS, () => Promise.reject(new Error('down')))).toEqual(OFFICIAL_FEEDS);
+	});
+
+	it('reports nothing when all are up', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect(await refreshFeeds(OFFICIAL_FEEDS, async () => {})).toEqual([]);
+		expect(warn).not.toHaveBeenCalled();
 	});
 });
